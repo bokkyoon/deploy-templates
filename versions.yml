@@ -1,0 +1,31 @@
+# Versions des modules : UNE ligne par module, rien d'autre.
+# Ce fichier est passe au playbook en plus du fichier de deploiement et de resources.yml.
+# L'image finale vaut {image_registry}/{image_owner}/{nom du module}:{version}
+# et ecrase l'`image` eventuellement declaree dans le fichier de deploiement.
+
+image_registry: ghcr.io      # optionnel (defaut : ghcr.io)
+image_owner: bokkyoon        # optionnel (defaut : le owner passe par la CI)
+
+versions:
+  # Versions snapshot (tag produit par la CI) : suffixe horodate ou -SNAPSHOT
+  module1: 1.0.0-20260802133945
+  module2: 2.0.1-SNAPSHOT
+
+  # ATTENTION : toujours entre guillemets si la version n'a qu'un seul point,
+  # sinon YAML la lit comme un nombre et "1.10" devient 1.1
+  #   module3: "1.10"
+  #
+  # Cas particuliers :
+  #
+  #   portail-admin:                            # nom d'image different du nom du module
+  #     version: 1.0.0-SNAPSHOT
+  #     repository: mon-portail-admin
+  #
+  #   keycloak:                                 # image complete (autre registre)
+  #     image: quay.io/keycloak/keycloak:26.0.7
+  #
+  # Un module absent de cette liste garde l'`image` declaree dans le fichier de deploiement
+  # (cas de `keycloak` dans deployment.yml).
+  #
+  # Lors d'une release (strict_release), la CI retire le suffixe snapshot de ce fichier :
+  # 1.0.0-20260802133945 -> 1.0.0 et 2.0.1-SNAPSHOT -> 2.0.1

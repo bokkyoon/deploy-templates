@@ -3,8 +3,16 @@ modules_with_image:
   - name: {{ module.name }}
     version: {{ module.version }}
     image: ghcr.io/{{github_owner}}/{{ module.name }}:{{ module.version }}
-    external_port: {{ module.external_port }}
+{% if module.internal_port is defined %}
     internal_port: {{ module.internal_port }}
+{% endif %}
+{% set published_ports = module | module_ports %}
+{% if published_ports %}
+    ports:
+{% for port in published_ports %}
+      - "{{ port.published }}:{{ port.target }}{{ '/' ~ port.protocol if port.protocol != 'tcp' else '' }}"
+{% endfor %}
+{% endif %}
     replicas: {{ module.replicas }}
     force_restart: {{ module.force_restart }}
     networks:

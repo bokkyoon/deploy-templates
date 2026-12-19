@@ -1,6 +1,6 @@
 # Configuration pour un module spécifique
 upstream {{ item.name }} {
-    server {{ project_name}}-{{ item.name }}:{{ item.internal_port }};
+    server {{ project_name}}-{{ item.name }}:{{ item | module_service_port }};
 }
 
 server {

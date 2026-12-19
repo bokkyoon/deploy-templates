@@ -45,7 +45,7 @@
     mode: '0644'
   loop: "{{ modules_to_deploy }}"
   become: true
-  when: item.server_name is defined and item.server_name
+  when: item.server_name is defined and item.server_name | length > 0
 
 - name: Enable sites (symlinks HTTP)
   file:
@@ -53,7 +53,7 @@
     dest: "/opt/docker/nginx/sites-enabled/digital_tmp_{{ item.name }}.conf"
     state: link
   loop: "{{ modules_to_deploy }}"
-  when: item.server_name is defined and item.server_name
+  when: item.server_name is defined and item.server_name | length > 0
   become: true
 
 
@@ -81,13 +81,13 @@
     dest: "/tmp/certbot_{{ item.name }}.sh"
     mode: '0755'
   loop: "{{ modules_to_deploy }}"
-  when: item.ssl_enabled | default(false)  and item.server_name is defined and item.server_name
+  when: item.ssl_enabled | default(false) and item.server_name is defined and item.server_name | length > 0
   become: true
 
 - name: Run certbot
   shell: "/tmp/certbot_{{ item.name }}.sh"
   loop: "{{ modules_to_deploy }}"
-  when: item.ssl_enabled | default(false)  and item.server_name is defined and item.server_name
+  when: item.ssl_enabled | default(false) and item.server_name is defined and item.server_name | length > 0
   become: true
 
 - name: Replace with SSL nginx configs
@@ -96,7 +96,7 @@
     dest: "/opt/docker/nginx/sites-available/digital_tmp_{{ item.name }}.conf"
     mode: '0644'
   loop: "{{ modules_to_deploy }}"
-  when: item.ssl_enabled | default(false)  and item.server_name is defined and item.server_name
+  when: item.ssl_enabled | default(false) and item.server_name is defined and item.server_name | length > 0
   become: true
 
 - name: Setup certbot renewal cron

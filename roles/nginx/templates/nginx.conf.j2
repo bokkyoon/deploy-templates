@@ -1,10 +1,15 @@
 # Configuration pour un module spécifique
 
 {% set container_name = project_name + '-' + item.name %}
+{% set published_ports = item | module_ports %}
 upstream {{ container_name }} {
-    {% for replica in range(0, item.replicas) %}
-    server 127.0.0.1:{{ item.external_port + replica }};
+    {% if published_ports %}
+    {% for replica in range(0, item.replicas | default(1)) %}
+    server 127.0.0.1:{{ published_ports[0].published + replica }};
     {% endfor %}
+    {% else %}
+    server {{ container_name }}:{{ item | module_service_port }};
+    {% endif %}
 }
 
 server {

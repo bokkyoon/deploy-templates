@@ -3,6 +3,46 @@
   set_fact:
     modules: "{{ projects | map('combine_with_resource', resources) | list }}"
 
+# Les versions vivent dans un fichier dedie (versions.yml) : une ligne par module.
+# Sans ce fichier, les images declarees dans le fichier de deploiement sont conservees.
+- name: Appliquer les versions du fichier de versions
+  set_fact:
+    modules: >-
+      {{
+        modules | apply_versions(
+          versions,
+          image_registry | default('ghcr.io', true),
+          image_owner | default(github_owner, true)
+        )
+      }}
+  when: versions is defined and versions | length > 0
+
+# Le theme Keycloak est publie comme une image : sa version se gere au meme endroit.
+- name: Appliquer les versions aux themes Keycloak
+  set_fact:
+    keycloak_themes: >-
+      {{
+        keycloak_themes | apply_versions(
+          versions,
+          image_registry | default('ghcr.io', true),
+          image_owner | default(github_owner, true)
+        )
+      }}
+  when: versions is defined and versions | length > 0 and keycloak_themes is defined and keycloak_themes | length > 0
+
+- name: Signaler les entrees de versions inutilisees
+  debug:
+    msg: >-
+      versions : entree(s) sans module ni theme correspondant, ignoree(s) :
+      {{ versions | unknown_versions(
+           (modules | map(attribute='name') | list)
+           + (keycloak_themes | default([]) | map(attribute='name') | list)) | join(', ') }}
+  when:
+    - versions is defined and versions | length > 0
+    - versions | unknown_versions(
+        (modules | map(attribute='name') | list)
+        + (keycloak_themes | default([]) | map(attribute='name') | list)) | length > 0
+
 - name: Debug merged modules
   debug:
     var: modules

@@ -1,4 +1,76 @@
+# Configuration complete des modules : tout ce qui ne change pas a chaque deploiement.
+# La liste des modules a deployer est dans le fichier de deploiement, les versions dans versions.yml.
+
+network_values:
+  - my_network
+
 resources:
+
+  # Forme historique : un seul port publie (toujours supportee)
+  - name: module1
+    external_port: 8080
+    internal_port: 3000
+    replicas: 2
+    force_restart: false
+    networks:
+      - my_network
+    resources:
+      memory: "512M"
+      cpu: "0.5"
+    volumes:
+      - /host/path:/container/path
+    environment:
+      ENV_VAR_1: "value1"
+      ENV_VAR_2: "value2"
+
+  # Plusieurs ports : liste `ports`, en forme courte ou longue.
+  # `internal_port` reste le port cible de Traefik / nginx (sinon le 1er de la liste).
+  # `external_port` est ajoute comme premiere entree de la liste ;
+  # mettre `external_port: null` pour ne garder que `ports`.
+  - name: module2
+    internal_port: 5000
+    ports:
+      - "8081:5000"          # publie:conteneur
+      - "9001:9001"
+      - "5514:5514/udp"      # protocole explicite (tcp par defaut)
+      - 9090                 # publie == conteneur
+      - external: 8443       # forme longue
+        internal: 8443
+        protocol: tcp
+        mode: ingress        # ou host
+      # Port non publie sur l'hote, uniquement expose et route par Traefik
+      - internal: 9000
+        server_name: admin.example.com
+        internal_entrypoint: true
+        restrict_paths:
+          - /metrics
+    # server_name au niveau du module = route Traefik vers `internal_port`
+    server_name: app.example.com
+    replicas: 1
+    force_restart: true
+    networks:
+      - my_network
+    resources:
+      memory: "1G"
+      cpu: "1"
+    volumes:
+      - /host/path2:/container/path2
+    environment:
+      ENV_VAR_3: "value3"
+
+  - name: keycloak
+    internal_port: 8080
+    replicas: 1
+    force_restart: false
+    networks:
+      - my_network
+    resources:
+      memory: "1G"
+      cpu: "1"
+    volumes: []
+    server_name: keycloak.example.com
+    environment:
+      KC_DB: "postgres"
 
 nginx_local:
   enabled: false

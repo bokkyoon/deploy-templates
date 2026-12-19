@@ -5,7 +5,7 @@
 
 # HTTPS server
 upstream {{ container_name }} {
-    server {{ item.name }}:{{ item.internal_port }};
+    server {{ item.name }}:{{ item | module_service_port }};
 }
 
 server {

@@ -1,45 +1,17 @@
-modules:
+# Fichier de deploiement : la liste des modules a deployer, rien de plus.
+#   - la configuration complete de chaque module (ports, reseaux, env...) vit dans resources.yml
+#   - les versions vivent dans versions.yml
+# Un module reste declare ici meme sans ligne `image:` : elle est construite depuis versions.yml.
+
+proxy_network: my_backend
+
+projects:
+
   - name: module1
-    image: ghcr.io/bokkyoon/module1:1.2.3
-    external_port: 8080
-    internal_port: 3000
-    replicas: 2
-    force_restart: false
-    networks:
-      - my_network
-    resources:
-      memory: "512M"
-      cpu: "0.5"
-    volumes:
-      - /host/path:/container/path
-    environment:
-      ENV_VAR_1: "value1"
-      ENV_VAR_2: "value2"
+
   - name: module2
-    image: ghcr.io/bokkyoon/module1:1.2.3
-    external_port: 8081
-    internal_port: 5000
-    replicas: 1
-    force_restart: true
-    networks:
-      - my_network
-    resources:
-      memory: "1G"
-      cpu: "1"
-    volumes:
-      - /host/path2:/container/path2
-    environment:
-      ENV_VAR_3: "value3"
 
-nginx_local:
-  enabled: false
-  ssl_enabled: false
-  external_port: 80
-  internal_port: 80
-  config_template: roles/deploy/templates/nginx.conf.j2
-  network: my_network
-
-templates:
-  dev:
-    - source: templates/dev/portail-web/config.json
-      dest: opt/adp/portail-web/config.json
+  # Module hors convention de nommage : image complete, soit ici, soit dans versions.yml.
+  # Une image declaree ici est ecrasee si le module figure aussi dans versions.yml.
+  - name: keycloak
+    image: quay.io/keycloak/keycloak:26.0.7

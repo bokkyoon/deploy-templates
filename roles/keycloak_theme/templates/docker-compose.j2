@@ -23,12 +23,20 @@ services:
       - "{{ volume }}"
 {% endfor %}
 {% endif %}
-{% if module.external_port is defined %}
+{% set published_ports = module | module_ports %}
+{% if published_ports %}
     ports:
-      - "{{ module.external_port }}:{{ module.internal_port | default('80') }}"
+{% for port in published_ports %}
+      - target: {{ port.target }}
+        published: {{ port.published }}
+        protocol: {{ port.protocol }}
+        mode: {{ port.mode }}
+{% endfor %}
 {% endif %}
     expose:
-      - {{ module.internal_port | default('80')}}
+{% for port in module | module_expose_ports %}
+      - {{ port }}
+{% endfor %}
     stop_grace_period: 30s
     deploy:
       replicas: {{ module.replicas | default('1')}}
@@ -56,31 +64,45 @@ services:
           cpus: "{{ module.resources.cpu | default('0.5') }}"
       labels:
         - "com.example.force-update={{ force_update_label }}"
-{% if module.server_name is defined %}
-        # Traefik labels pour HTTPS
+{% set traefik_routes = module | module_routes %}
+{% if traefik_routes %}
+        # Traefik : une route (router + service) par server_name declare,
+        # au niveau du module ou sur une entree de `ports`.
         - "traefik.enable=true"
         - "traefik.docker.network={{ proxy_network }}"
-        - "traefik.http.routers.{{ module.name }}.rule=Host(`{{ module.server_name }}`)"
-        - "traefik.http.routers.{{ module.name }}.entrypoints=websecure{{ ',internalhttps' if module.internal_entrypoint | default(false) else '' }}"
-        - "traefik.http.routers.{{ module.name }}.tls=true"
-        - "traefik.http.routers.{{ module.name }}.tls.certresolver=letsencrypt"
-{% if module.restrict_paths is defined %}
-        # Chemins restreints ({{ module.restrict_paths | join(', ') }}) : accessibles uniquement depuis les réseaux internes/VPN.
-        # Router plus prioritaire + ipAllowList → source publique = 403.
-        - "traefik.http.routers.{{ module.name }}-restricted.rule=Host(`{{ module.server_name }}`) && ({% for p in module.restrict_paths %}PathPrefix(`{{ p }}`){{ ' || ' if not loop.last else '' }}{% endfor %})"
-        - "traefik.http.routers.{{ module.name }}-restricted.entrypoints=websecure{{ ',internalhttps' if module.internal_entrypoint | default(false) else '' }}"
-        - "traefik.http.routers.{{ module.name }}-restricted.priority=1000"
-        - "traefik.http.routers.{{ module.name }}-restricted.tls=true"
-        - "traefik.http.routers.{{ module.name }}-restricted.tls.certresolver=letsencrypt"
-        - "traefik.http.routers.{{ module.name }}-restricted.service={{ module.name }}"
-        - "traefik.http.routers.{{ module.name }}-restricted.middlewares={{ module.name }}-restrictip"
-        - "traefik.http.middlewares.{{ module.name }}-restrictip.ipallowlist.sourcerange={{ module.restrict_source_range | default('10.0.0.0/8,172.16.0.0/12,192.168.0.0/16') }}"
+{% for route in traefik_routes %}
+        # {{ route.server_name }} -> port conteneur {{ route.port }}
+        - "traefik.http.routers.{{ route.name }}.rule=Host(`{{ route.server_name }}`)"
+        - "traefik.http.routers.{{ route.name }}.entrypoints=websecure{{ ',internalhttps' if route.internal_entrypoint else '' }}"
+        - "traefik.http.routers.{{ route.name }}.tls=true"
+        - "traefik.http.routers.{{ route.name }}.tls.certresolver=letsencrypt"
+        # Service explicite : obligatoire des qu'un conteneur porte plusieurs services Traefik.
+        - "traefik.http.routers.{{ route.name }}.service={{ route.name }}"
+{% if route.restrict %}
+        # Route entierement restreinte : ipAllowList sur le router principal,
+        # toute source hors {{ route.restrict_source_range }} recoit un 403.
+        - "traefik.http.routers.{{ route.name }}.middlewares={{ route.name }}-restrictip"
+        - "traefik.http.middlewares.{{ route.name }}-restrictip.ipallowlist.sourcerange={{ route.restrict_source_range }}"
 {% endif %}
-        - "traefik.http.services.{{ module.name }}.loadbalancer.server.port={{ module.internal_port | default('80') }}"
+{% if route.restrict_paths %}
+        # Chemins restreints ({{ route.restrict_paths | join(', ') }}) : accessibles uniquement depuis les réseaux internes/VPN.
+        # Router plus prioritaire + ipAllowList → source publique = 403.
+        - "traefik.http.routers.{{ route.name }}-restricted.rule=Host(`{{ route.server_name }}`) && ({% for p in route.restrict_paths %}PathPrefix(`{{ p }}`){{ ' || ' if not loop.last else '' }}{% endfor %})"
+        - "traefik.http.routers.{{ route.name }}-restricted.entrypoints=websecure{{ ',internalhttps' if route.internal_entrypoint else '' }}"
+        - "traefik.http.routers.{{ route.name }}-restricted.priority=1000"
+        - "traefik.http.routers.{{ route.name }}-restricted.tls=true"
+        - "traefik.http.routers.{{ route.name }}-restricted.tls.certresolver=letsencrypt"
+        - "traefik.http.routers.{{ route.name }}-restricted.service={{ route.name }}"
+        - "traefik.http.routers.{{ route.name }}-restricted.middlewares={{ route.name }}-restrictip"
+        - "traefik.http.middlewares.{{ route.name }}-restrictip.ipallowlist.sourcerange={{ route.restrict_source_range }}"
+{% endif %}
+        - "traefik.http.services.{{ route.name }}.loadbalancer.server.port={{ route.port }}"
         # Redirection HTTP vers HTTPS
-        - "traefik.http.routers.{{ module.name }}-http.rule=Host(`{{ module.server_name }}`)"
-        - "traefik.http.routers.{{ module.name }}-http.entrypoints=web"
-        - "traefik.http.routers.{{ module.name }}-http.middlewares=redirect-to-https"
+        - "traefik.http.routers.{{ route.name }}-http.rule=Host(`{{ route.server_name }}`)"
+        - "traefik.http.routers.{{ route.name }}-http.entrypoints=web"
+        - "traefik.http.routers.{{ route.name }}-http.service={{ route.name }}"
+        - "traefik.http.routers.{{ route.name }}-http.middlewares=redirect-to-https"
+{% endfor %}
 {% endif %}
 {% endfor %}
 

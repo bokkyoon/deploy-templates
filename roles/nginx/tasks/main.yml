@@ -61,8 +61,8 @@
   debug:
     msg: >-
       Module: {{ item.name }},
-      External Port: {{ item.external_port }},
-      Internal Port: {{ item.internal_port }},
+      Ports publiés: {{ item | module_ports | map(attribute='published') | join(', ') | default('aucun', true) }},
+      Port cible: {{ item | module_service_port }},
       Replicas: {{ item.replicas }}
   loop: "{{ modules_to_deploy }}"
 
@@ -86,7 +86,7 @@
   loop: "{{ modules_to_deploy }}"
   when: >
     item.ssl_enabled | default(false) and
-    item.server_name is defined and item.server_name
+    item.server_name is defined and item.server_name | length > 0
 
 - name: Run Certbot script
   shell: /tmp/certbot_{{ item.name }}.sh
@@ -94,7 +94,7 @@
   notify: Reload nginx
   when: >
     item.ssl_enabled | default(false) and
-    item.server_name is defined and item.server_name
+    item.server_name is defined and item.server_name | length > 0
 
 
 

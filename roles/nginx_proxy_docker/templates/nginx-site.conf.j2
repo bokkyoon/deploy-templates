@@ -19,7 +19,7 @@ server {
 
 # HTTPS server
 upstream {{ container_name }} {
-    server {{ item.name }}:{{ item.internal_port }};
+    server {{ item.name }}:{{ item | module_service_port }};
 }
 
 server {
@@ -46,7 +46,7 @@ server {
 {% else %}
 # HTTP only (no SSL)
 upstream {{ container_name }} {
-    server {{ item.name }}:{{ item.internal_port }};
+    server {{ item.name }}:{{ item | module_service_port }};
 }
 
 server {

@@ -11,6 +11,11 @@ on:
         description: "Path des resources pour les containers des modules"
         required: true
         type: string
+      versions_file_path:
+        description: "Path du fichier de versions des modules (optionnel)"
+        required: false
+        type: string
+        default: ""
       DOCKER_OWNER:
         description: 'Docker image owner'
         required: false
@@ -87,6 +92,7 @@ jobs:
       released: ${{ inputs.released }}
       PRODUCT_RELEASE_VERSION: ${{ inputs.PRODUCT_RELEASE_VERSION }}
       project_deployment_file_path: ${{ inputs.strict_release && inputs.deployment_file_path || '' }}
+      project_versions_file_path: ${{ inputs.strict_release && inputs.versions_file_path || '' }}
     secrets:
       GITHUB_USERNAME: ${{ secrets.GITHUB_USERNAME }}
       CUSTOM_GITHUB_TOKEN: ${{ secrets.CUSTOM_GITHUB_TOKEN }}
@@ -195,6 +201,17 @@ jobs:
       - name: Copy resources file
         run: cp ${{ inputs.resources_file_path }} resources.yml
 
+      # Fichier de versions optionnel : une ligne par module. S'il n'est pas fourni,
+      # les images declarees dans le fichier de deploiement sont utilisees telles quelles.
+      - name: Copy versions file
+        run: |
+          if [ -n "${{ inputs.versions_file_path }}" ]; then
+            cp "${{ inputs.versions_file_path }}" versions.yml
+          else
+            echo "Aucun fichier de versions fourni"
+            echo "versions: {}" > versions.yml
+          fi
+
       - name: Set up SSH Agent
         uses: webfactory/ssh-agent@v0.7.0
         with:
@@ -252,6 +269,7 @@ jobs:
           --extra-vars "@deployment.yml" \
           --extra-vars "@module_secrets.yml" \
           --extra-vars "@resources.yml" \
+          --extra-vars "@versions.yml" \
           --extra-vars "github_username=${{ secrets.GITHUB_USERNAME }} github_owner=${{ env.DOCKER_OWNER }} github_token=${{ secrets.CUSTOM_GITHUB_TOKEN }} project_name=${{ inputs.PROJECT_NAME }} environment_deploy=${{ inputs.environment }} debug_mode=${{ inputs.debug_mode }}"
 
   generate_pages:

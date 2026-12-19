@@ -35,8 +35,6 @@
     done
 
     echo "Services check completed"
-  args:
-    warn: false
   when: modules_to_deploy | length > 0
   register: wait_result
   vars:
@@ -72,8 +70,6 @@
     done
     
     echo "Cleanup completed"
-  args:
-    warn: false
   when:
     - modules_to_deploy | length > 0
     - wait_result is succeeded or skip_wait | default(false)

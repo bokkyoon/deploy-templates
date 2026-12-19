@@ -3,3 +3,5 @@
 prune_images: true
 # Seules les images inutilisées créées il y a plus longtemps que ce délai sont supprimées
 image_prune_until: "72h"
+# Timeout (secondes) de l'appel API Docker pour le prune
+image_prune_timeout: 600
